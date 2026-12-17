@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VolleyStats · Прямой эфир</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f1f5f9;font:16px system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{font-size:24px;margin:0}small,.hint{color:#94a3b8}.badge{padding:8px 12px;border-radius:20px;background:#1e293b;font-size:13px}
+video{width:100%;max-height:66vh;min-height:180px;background:#000;border-radius:14px;margin-top:20px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}button,select{font:inherit;color:#f1f5f9;background:#243247;border:1px solid #475569;border-radius:8px;padding:10px 16px;cursor:pointer}
+button:hover{background:#334155}button:disabled{opacity:.45;cursor:default}.live{background:#be123c;border-color:#e11d48}
+#points{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}#points button{text-align:left}
+#message{min-height:24px;color:#cbd5e1}.hint{font-size:13px;line-height:1.6}h2{font-size:18px}
+</style>
+<main><header><div><h1>VolleyStats <small> / Видео</small></h1></div><span id="badge" class="badge">Подключение…</span></header>
+<video id="video" controls playsinline muted autoplay></video>
+<div class="controls"><button class="live" id="live">● В эфир</button><button id="back">↶ 10 секунд</button><button id="pause">Пауза / Смотреть</button>
+<select id="speed" aria-label="Скорость воспроизведения"><option value="1">Скорость 1×</option><option value="0.5">Скорость 0.5×</option><option value="0.25">Скорость 0.25×</option></select></div>
+<div id="message" role="status">Ожидание первых сегментов видео…</div><h2>Последние 4 розыгрыша</h2><div id="points"></div>
+<p class="hint">Метка создаётся при начислении очка в VolleyStats. Повтор начинается за 15 секунд до метки. Доступны примерно последние 6 минут видео.<br>
+Для звука включите громкость в проигрывателе. Ссылка действует до следующего запуска трансляции.</p></main>
+<script src="hls.min.js"></script><script>
+'use strict';
+const video=document.getElementById('video'), badge=document.getElementById('badge'), message=document.getElementById('message');
+let hls=null, started=false, starting=false, delay=6, fragments=[], replayEnd=null, lastState=null;
+const names={scheduled:'Запуск по таймеру',connecting:'Подключение камеры',running:'● Эфир',stopping:'Завершение записи',stopped:'Трансляция завершена',error:'Ошибка камеры',idle:'Ожидание'};
+function play(){video.play().catch(()=>{message.textContent='Нажмите «Смотреть», чтобы начать воспроизведение.';});}
+function seek(seconds){if(video.seekable.length){const i=video.seekable.length-1;video.currentTime=Math.max(video.seekable.start(0),Math.min(seconds,video.seekable.end(i)-.1));play();}}
+function live(){replayEnd=null;video.playbackRate=1;document.getElementById('speed').value='1';if(video.seekable.length)seek(video.seekable.end(video.seekable.length-1)-delay);}
+document.getElementById('live').onclick=live;
+document.getElementById('back').onclick=()=>{replayEnd=null;seek(video.currentTime-10);};
+document.getElementById('pause').onclick=()=>video.paused?play():video.pause();
+document.getElementById('speed').onchange=e=>{video.playbackRate=Number(e.target.value);};
+video.addEventListener('timeupdate',()=>{if(replayEnd!==null && video.currentTime>=replayEnd){video.pause();replayEnd=null;}});
+video.addEventListener('error',()=>{message.textContent='Не удалось воспроизвести поток. Проверьте камеру и перезагрузите страницу.';});
+async function start(){
+ if(started||starting)return;starting=true;
+ try{
+  const response=await fetch('live/index.m3u8',{cache:'no-store'});if(!response.ok)return;
+  if(window.Hls&&Hls.isSupported()){
+   hls=new Hls({liveSyncDuration:delay,liveMaxLatencyDuration:Infinity,backBufferLength:360,maxBufferLength:30});
+   hls.on(Hls.Events.LEVEL_UPDATED,(_,data)=>{fragments=data.details.fragments;});
+   hls.on(Hls.Events.MANIFEST_PARSED,()=>{message.textContent='Видео готово. Можно смотреть эфир или повтор.';play();});
+   hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){message.textContent='Поток прерван. Повторное подключение…';hls.destroy();hls=null;started=false;}});
+   hls.loadSource('live/index.m3u8');hls.attachMedia(video);
+  }else if(video.canPlayType('application/vnd.apple.mpegurl')){
+   video.src='live/index.m3u8';video.addEventListener('loadedmetadata',live,{once:true});
+  }else{message.textContent='Этот браузер не поддерживает HLS. Откройте ссылку в Chrome, Edge или Safari.';return;}
+  started=true;
+ }catch(_){message.textContent='Нет связи с VolleyStats. Проверьте локальную сеть.';}
+ finally{starting=false;}
+}
+function markerPosition(marker){
+ // Every HLS segment is 2 s (fixed 25 fps, 50-frame closed GOP).
+ if(fragments.length)return marker.time+fragments[0].start-Number(fragments[0].sn)*2;
+ // Native HLS (Safari) uses the MPEG-TS timestamp origin.
+ return marker.time+1.4;
+}
+async function poll(){
+ try{
+  const response=await fetch('status.json',{cache:'no-store'});if(!response.ok)throw Error();
+  const data=await response.json();delay=data.delay;lastState=data.state;
+  badge.textContent=(names[data.state]||data.state)+' · '+Math.floor(data.elapsed/60)+':'+String(Math.floor(data.elapsed%60)).padStart(2,'0');
+  if(data.error)message.textContent=data.error;
+  if(data.state==='scheduled')message.textContent='Запуск через '+Math.ceil(data.scheduled_in)+' сек.';
+  if(data.state==='stopped')message.textContent='Эфир завершён. Доступный буфер можно пересмотреть.';
+  const points=document.getElementById('points');points.replaceChildren();
+  for(const marker of data.markers.slice().reverse()){
+   const button=document.createElement('button');button.textContent='↶ '+marker.label;
+   const end=markerPosition(marker), begin=Math.max(0,end-15);
+   const available=video.seekable.length && end>video.seekable.start(0) && begin<video.seekable.end(video.seekable.length-1);
+   button.disabled=!available;
+   button.title=available?'Посмотреть последние 15 секунд розыгрыша':'Видео ещё не готово или уже вышло из буфера';
+   button.onclick=()=>{replayEnd=end;seek(begin);};points.append(button);
+  }
+  if(!data.markers.length)points.textContent='Метки появятся после первого очка во время записи.';
+  if(data.state!=='scheduled'&&data.state!=='idle')await start();
+ }catch(_){badge.textContent='Нет связи';message.textContent='Проверьте, что VolleyStats открыт и устройства находятся в одной сети.';}
+ setTimeout(poll,1500);
+}
+poll();
+</script></html>
