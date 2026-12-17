@@ -4,6 +4,12 @@
 
 Okul takımları ve bütçesi sınırlı kulüpler için ücretsiz voleybol skorlama ve maç istatistiği uygulaması. Skoru ve kadroları takip edin, oyuncu hareketlerini kaydedin, istatistikleri inceleyin ve veri girişi sırasında maç videosunu izleyin.
 
+## Windows kurulumu
+
+`VolleyStats-Setup-1.0.0.exe` dosyasını [Sürümler](https://github.com/N1CK1547/VolleyStats/releases/latest) bölümünden indirin. Video için FFmpeg gerekir; yükleyici winget ile kurulum seçeneği sunar. FFmpeg'i ayrıca kurup PATH'e ekleyebilir veya `ffmpeg.exe` dosyasını uygulamanın yanına koyabilirsiniz.
+
+Yükleyiciyi oluşturmak için Inno Setup 6 ve `requirements.txt` içindeki bağımlılıkları kurun, ardından `powershell -ExecutionPolicy Bypass -File installer/build.ps1` komutunu çalıştırın.
+
 ## Kaynak koddan çalıştırma
 
 Python 3 ve arayüz için Tk gerekir. Çalıştırılabilir dosyayı oluşturmak için Windows gerekir. Proje klasöründe PowerShell ile:

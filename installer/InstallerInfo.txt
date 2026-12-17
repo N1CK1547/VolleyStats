@@ -1,0 +1,8 @@
+VolleyStats
+
+Video capture and playback require FFmpeg. You can select the optional
+FFmpeg task if winget is available, or install FFmpeg separately and add it
+to PATH. You can also place ffmpeg.exe beside VolleyStats.exe.
+
+The optional task downloads FFmpeg from its package provider using winget.
+Match files and recordings are kept separately from the application.

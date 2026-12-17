@@ -4,6 +4,12 @@ English | [Türkçe](README.tr.md) | [Русский](README.md)
 
 Free volleyball scouting and match statistics software for school teams and clubs with limited budgets. Track scores and lineups, record player actions, review statistics and watch match video while scouting.
 
+## Windows installation
+
+Download `VolleyStats-Setup-1.0.0.exe` from [Releases](https://github.com/N1CK1547/VolleyStats/releases/latest). Video requires FFmpeg: the installer offers to install it through winget. You can also install FFmpeg separately and add it to PATH, or place `ffmpeg.exe` next to the application.
+
+To build the installer, install Inno Setup 6 and the dependencies in `requirements.txt`, then run `powershell -ExecutionPolicy Bypass -File installer/build.ps1`.
+
 ## Run from source
 
 You need Python 3 and Tk for the interface. Windows is required to build the executable. In PowerShell, from the project folder:

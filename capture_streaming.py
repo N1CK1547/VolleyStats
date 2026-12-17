@@ -31,11 +31,20 @@ def ffmpeg_executable():
     installed = shutil.which("ffmpeg")
     if installed:
         return installed
+    if os.name == "nt":
+        links = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links"
+        candidate = links / "ffmpeg.exe"
+        if candidate.is_file():
+            return str(candidate)
+        packages = links.parent / "Packages"
+        for candidate in packages.glob("Gyan.FFmpeg.Essentials_*/**/bin/ffmpeg.exe"):
+            if candidate.is_file():
+                return str(candidate)
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
     except (ImportError, RuntimeError) as exc:
-        raise ValueError("Не найден FFmpeg. Установите зависимости из requirements.txt.") from exc
+        raise ValueError("Не найден FFmpeg. Установите FFmpeg или добавьте ffmpeg.exe рядом с приложением.") from exc
 
 
 def list_video_devices():
